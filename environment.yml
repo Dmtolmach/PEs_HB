@@ -1,0 +1,11 @@
+name: PEs
+channels:
+  - conda-forge
+dependencies:
+  - make
+  - wget
+  - cmake<3.6
+  - jsoncpp<1.8
+  - compilers
+  - openmpi
+  - blas * openblas
