@@ -14,14 +14,15 @@ OBJ = $(SRC:.f90=.o)
 FF ?= mpif90
 FFLAGS = -O3
 
-GIT_VERSION := $(shell git describe --abbrev=6 --dirty --always --tags)
+GIT_VERSION := $(shell git describe --abbrev=6 --dirty --always \
+                 --tags 2>/dev/null || echo "unknown")
 GFLAGS = -cpp -D_VERSION=\"$(GIT_VERSION)\"
 
 # ------------------------------------------------------------
 # Libraries and sundials configuration
 # ------------------------------------------------------------
 # Use conda environment by default, otherwise /usr/local 
-SUNDIALS_PREFIX ?= $(if $(CONDA_PREFIX),$(CONDA_PREFIX),/usr/local) 
+SUNDIALS_PREFIX ?= $(if $(CONDA_PREFIX),$(CONDA_PREFIX),/usr/local)
 SUNDIALS_LIBDIR ?= $(SUNDIALS_PREFIX)/lib
 
 LFLAGS = -L$(SUNDIALS_LIBDIR)
@@ -46,7 +47,6 @@ LIBS += $(EXTRA_LIBS)
 
 PREFIX ?= $(if $(CONDA_PREFIX),$(CONDA_PREFIX),$(HOME)/.local)
 BINDIR ?= $(PREFIX)/bin
-INSTALL ?= install
 
 # ------------------------------------------------------------
 # Build
@@ -59,7 +59,7 @@ all: $(TARGET)
 $(TARGET): $(OBJ)
 	$(FF) -o $@ $(OBJ) $(LFLAGS) $(LIBS)
 
-# Compile individual Fortran files 
+# Compile individual Fortran files
 %.o: %.f90
 	$(FF) -c $(FFLAGS) $(GFLAGS) $< -o $@
 
@@ -72,8 +72,9 @@ $(filter-out modules.o,$(OBJ)): modules.o
 # ------------------------------------------------------------
 
 install: all
-	$(INSTALL) -d $(BINDIR)
-	$(INSTALL) -m 755 $(TARGET) $(BINDIR)/$(TARGET)
+	mkdir -p $(BINDIR)
+	cp $(TARGET) $(BINDIR)/$(TARGET)
+	chmod 755 $(TARGET) $(BINDIR)/$(TARGET)
 
 uninstall:
 	rm -f $(BINDIR)/$(TARGET)
@@ -81,8 +82,7 @@ uninstall:
 # ------------------------------------------------------------
 # Cleaning
 # ------------------------------------------------------------
-
 clean:
 	rm -f $(OBJ) $(TARGET) *.mod *.MOD *.smod *~
 
-realclean: clean
+realclean: clean uninstall
