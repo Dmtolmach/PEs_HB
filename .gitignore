@@ -1,5 +1,7 @@
-__pycache__/
-bin/
 *.o
 *.mod
+*.MOD
+*.smod
 PEs-HB
+*.log
+__pycache__/
