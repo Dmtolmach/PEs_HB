@@ -1,138 +1,88 @@
 TARGET = PEs-HB
 
-#SRC = modules.f90 SPmain.f90 parser.f90 init.f90 allocation.f90 allocateell.f90 3D.f90 cadenas.f90 cadenasMK.f90 fe.f90  fkfun.f90  kai.f90  kinsol.f90  pxs.f90  savetodisk.f90 rands.f90 ellipsoid.f90 dielectric.f90 monomers.definitions-onck.f90 chains.definitions.f90 sphere.f90 kapfromfile.f90
+SRC = modules.f90 fe.f90 fkfun.f90 kinsol.f90 \
+      muA.f90 readinput.f90 solve.f90 fractions.f90 \
+      main.f90 muB.f90 muNa.f90 allocation.f90 \
+      electroneutroalpha.f90 electroneutrobeta.f90 \
+      muH.f90 muOH.f90
 
-SRC = modules.f90 fe.f90  fkfun.f90 kinsol.f90  muA.f90  readinput.f90  solve.f90  fractions.f90  main.f90 muB.f90 muNa.f90 allocation.f90 electroneutroalpha.f90 electroneutrobeta.f90 muH.f90 muOH.f90
+OBJ = $(SRC:.f90=.o)
 
-HOST=$(shell hostname)
-$(info HOST is ${HOST})
+# ------------------------------------------------------------
+# Compiler and compilation flags
+# ------------------------------------------------------------
+FF ?= mpif90
+FFLAGS = -O3
 
+GIT_VERSION := $(shell git describe --abbrev=6 --dirty --always \
+                 --tags 2>/dev/null || echo "unknown")
+GFLAGS = -cpp -D_VERSION=\"$(GIT_VERSION)\"
 
-LFLAGS = -lm /usr/lib/x86_64-linux-gnu/librt.so.1   -L/l/sundials/lib  -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial ${LIBS} -Wl,-rpath,/l/sundials/lib
+# ------------------------------------------------------------
+# Libraries and sundials configuration
+# ------------------------------------------------------------
+# Use conda environment by default, otherwise /usr/local 
+SUNDIALS_PREFIX ?= $(if $(CONDA_PREFIX),$(CONDA_PREFIX),/usr/local)
+SUNDIALS_LIBDIR ?= $(SUNDIALS_PREFIX)/lib
 
-# some definitions
-SHELL = /bin/bash
-FFLAGS= -O3 #-fbacktrace -fbounds-check # -O3
+LFLAGS = -L$(SUNDIALS_LIBDIR)
 
-ifeq ($(HOST),master) 
+# Runtime library search path (set RPATH= to disable it)
+RPATH ?= $(SUNDIALS_LIBDIR)
 
-
-LFLAGS = -L/shared/software/sundials-2.5.0-openmpi/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-linux-gnu/4.6 -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../.. -lgfortran -lm -lgcc_s -lquadmath
-
+ifneq ($(strip $(RPATH)),)
+LFLAGS += -Wl,-rpath,$(RPATH)
 endif
 
-ifeq ($(HOST),mdq)
-LFLAGS = -lm /usr/lib/x86_64-linux-gnu/librt.so  -L/usr/local/lib  -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial ${LIBS} -Wl,-rpath,/usr/local/lib
-endif
+LIBS = -lsundials_fkinsol -lsundials_kinsol \
+       -lsundials_fnvecserial -lsundials_nvecserial \
+       -lm
 
+# Additional libraries supplied by the user
+LIBS += $(EXTRA_LIBS)
 
-ifeq ($(HOST),mate.bme.northwestern.edu) 
+# ------------------------------------------------------------
+# Installation
+# ------------------------------------------------------------
 
+PREFIX ?= $(if $(CONDA_PREFIX),$(CONDA_PREFIX),$(HOME)/.local)
+BINDIR ?= $(PREFIX)/bin
 
-LFLAGS = -L/home/mario/software/kinsol/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-linux-gnu/4.6 -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../../x86_64-linux-gnu -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../../../lib -L/lib/x86_64-linux-gnu -L/lib/../lib -L/usr/lib/x86_64-linux-gnu -L/usr/lib/../lib -L/usr/lib/gcc/x86_64-linux-gnu/4.6/../../.. -lgfortran -lm -lgcc_s -lquadmath
+# ------------------------------------------------------------
+# Build
+# ------------------------------------------------------------
 
-endif
+.PHONY: all install uninstall clean realclean
 
-ifeq ($(HOST),quser13) 
+all: $(TARGET)
 
-LFLAGS = -L/home/mta183/KINSOL2.7/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2 -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -lgfortranbegin -lgfortran -lm
-endif
+$(TARGET): $(OBJ)
+	$(FF) -o $@ $(OBJ) $(LFLAGS) $(LIBS)
 
+# Compile individual Fortran files
+%.o: %.f90
+	$(FF) -c $(FFLAGS) $(GFLAGS) $< -o $@
 
-ifeq ($(HOST),gabrield)
-LFLAGS =-lm /usr/lib/i386-linux-gnu/librt.so  -L/usr/local/lib  -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial ${LIBS} -Wl,-rpath,/usr/local/lib
-endif
+# All files are compiled if module.f90 is changed, since it
+# defines the modules schema
+$(filter-out modules.o,$(OBJ)): modules.o
 
-
-ifeq ($(HOST),quser12) 
-
-LFLAGS = -L/home/mta183/KINSOL2.7/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2 -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -lgfortranbegin -lgfortran -lm
-endif
-
-ifeq ($(HOST),quser11)
-
-LFLAGS = -L/home/mta183/KINSOL2.7/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2 -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -lgfortranbegin -lgfortran -lm
-endif
-
-ifeq ($(HOST),quser10)
-
-LFLAGS = -L/home/mta183/KINSOL2.7/lib -lsundials_fkinsol -lsundials_kinsol -lsundials_fnvecserial -lsundials_nvecserial -lm -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2 -L/usr/lib/gcc/x86_64-redhat-linux/4.1.2/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -lgfortranbegin -lgfortran -lm
-endif
-
-GIT_VERSION := $(shell git describe --abbrev=6 --dirty --always --tags)
-GFLAGS=-cpp -D_VERSION=\"$(GIT_VERSION)\"
-
-FF =mpif77 # ${F90}#mpif77 #${F90}
-VER = .
-
-all:	$(TARGET)
-
-$(TARGET): $(SRC:.f90=.o)
-	$(FF) -o $(TARGET) $(SRC:.f90=.o) $(LFLAGS) $(GFLAGS)
-
-$(SRC:.f90=.o): $(SRC)
-	${FF} -c ${FFLAGS}  $(SRC) $(LFLAGS) $(GFLAGS)
+# ------------------------------------------------------------
+# Installation
+# ------------------------------------------------------------
 
 install: all
-	cp $(TARGET) $(VER)
+	mkdir -p $(BINDIR)
+	cp $(TARGET) $(BINDIR)/$(TARGET)
+	chmod 755 $(TARGET) $(BINDIR)/$(TARGET)
 
-clean:	
-	@rm -f $(SRC:.f90=.o) $(SRC:.f90=.d) $(TARGET) *~
+uninstall:
+	rm -f $(BINDIR)/$(TARGET)
 
-realclean: clean
-	@rm -f .depend
+# ------------------------------------------------------------
+# Cleaning
+# ------------------------------------------------------------
+clean:
+	rm -f $(OBJ) $(TARGET) *.mod *.MOD *.smod *~
 
-depend dep:
-	@$(FF)  $(CFLAGS) -MM $(SRC) > .depend 
-
-ifeq (.depend, $(wildcard .depend))
-include .depend
-endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+realclean: clean uninstall

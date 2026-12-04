@@ -1,0 +1,7 @@
+*.o
+*.mod
+*.MOD
+*.smod
+PEs-HB
+*.log
+__pycache__/
